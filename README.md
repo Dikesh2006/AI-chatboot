@@ -335,11 +335,11 @@ Contributions, bug reports, and UI polish ideas are welcome:
 
 Replace the placeholders below with your real details:
 
-- **Name:** `[Your Full Name]`
+- **Name:** `Dikesh Choure`
 - **Role:** Full-Stack Developer (Java · JavaScript · React · Node.js · Express · MongoDB)
-- **GitHub:** `https://github.com/[your-github-username]`
-- **LinkedIn:** `https://linkedin.com/in/[your-linkedin-handle]`
-- **Email:** `[you@example.com]`
+- **GitHub:** `https://github.com/Dikesh2006`
+- **LinkedIn:** `https://www.linkedin.com/in/dikesh-choure-242b21301/`
+- **Email:** `dikeshchoure@gmail.com`
 
 <div align="center">
   <br />
