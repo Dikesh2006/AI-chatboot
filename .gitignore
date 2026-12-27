@@ -1,0 +1,26 @@
+ # Dependencies
+node_modules/
+**/node_modules/
+
+# Environment variables (NEVER commit API keys)
+.env
+.env.local
+.env.*.local
+**/.env
+**/.env.local
+**/.env.*.local
+
+# Production builds
+dist/
+**/dist/
+build/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

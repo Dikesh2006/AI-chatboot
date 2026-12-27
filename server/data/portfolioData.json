@@ -1,0 +1,87 @@
+{
+  "owner": {
+    "name": "[Your Full Name]",
+    "headline": "Full-Stack Developer",
+    "location": "[City, Country]",
+    "bio": "Passionate software developer building scalable full-stack web applications with Java, JavaScript, React, Node.js, Express, and MongoDB.",
+    "availability": "Open to software engineering internships, full-time entry-level roles, and collaborative projects."
+  },
+  "education": [
+    {
+      "degree": "[Your Degree, e.g., B.Tech / B.S. in Computer Science]",
+      "institution": "[Your University / College Name]",
+      "period": "[Start Year – Expected Graduation Year]",
+      "highlights": [
+        "Relevant coursework: Data Structures & Algorithms, DBMS, Operating Systems, Web Development, Object-Oriented Programming",
+        "GPA / achievements: [Add yours here]"
+      ]
+    }
+  ],
+  "skills": {
+    "languages": ["Java", "JavaScript (ES6+)"],
+    "frontend": ["React", "HTML5", "CSS3", "Responsive UI Design"],
+    "backend": ["Node.js", "Express.js", "REST APIs"],
+    "database": ["MongoDB", "Mongoose"],
+    "toolsAndPractices": ["Git", "GitHub", "Postman", "VS Code", "Authentication & Security Basics"]
+  },
+  "projects": [
+    {
+      "name": "[Project 1 Name]",
+      "description": "[Brief 1-2 sentence summary of what this project does and the problem it solves.]",
+      "techStack": ["React", "Node.js", "Express", "MongoDB"],
+      "highlights": [
+        "[Key feature or impact metric]",
+        "[Another notable technical detail]"
+      ],
+      "githubUrl": "",
+      "liveUrl": ""
+    },
+    {
+      "name": "[Project 2 Name]",
+      "description": "[Brief 1-2 sentence summary of your second featured project.]",
+      "techStack": ["Java", "JavaScript"],
+      "highlights": [
+        "[Key feature or architecture decision]"
+      ],
+      "githubUrl": "",
+      "liveUrl": ""
+    }
+  ],
+  "github": {
+    "username": "[your-github-username]",
+    "profileUrl": "",
+    "featuredRepos": []
+  },
+  "careerInterests": {
+    "roles": [
+      "Full-Stack Developer",
+      "Backend Developer (Node.js / Java)",
+      "Frontend Developer (React)",
+      "Software Engineering Intern"
+    ],
+    "workModes": ["Remote", "Hybrid", "On-site (update as preferred)"],
+    "domains": [
+      "Web Applications & Developer Tools",
+      "RESTful APIs & Distributed Backends",
+      "AI-Powered Product Experiences"
+    ]
+  },
+  "contact": {
+    "email": "[you@example.com]",
+    "linkedin": "",
+    "github": "",
+    "portfolioUrl": "",
+    "phone": ""
+  },
+  "assistantConfig": {
+    "assistantName": "Portfolio AI",
+    "tone": "Professional, warm, concise, and helpful — like an executive personal assistant representing a developer to recruiters, hiring managers, and collaborators.",
+    "suggestedPrompts": [
+      "Tell me about your background & education",
+      "What is your core tech stack?",
+      "Show me your featured projects",
+      "What roles or internships are you looking for?",
+      "How can I contact you?"
+    ]
+  }
+}
