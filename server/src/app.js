@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -23,9 +25,10 @@ export function createApp({ config, portfolioData, geminiClient = null }) {
       origin(origin, callback) {
         // Allow same-origin / server-to-server / curl requests with no Origin header
         if (!origin) return callback(null, true);
+        const normalizedOrigin = origin.replace(/\/+$/, '');
         if (
           config.clientOrigins.includes('*') ||
-          config.clientOrigins.includes(origin)
+          config.clientOrigins.includes(normalizedOrigin)
         ) {
           return callback(null, true);
         }
@@ -67,6 +70,24 @@ export function createApp({ config, portfolioData, geminiClient = null }) {
     '/api',
     createChatRouter({ geminiService, portfolioData, chatRateLimiter, optionalAuth })
   );
+
+  // Optional single-server deploy: serve built React client when SERVE_CLIENT=true
+  const distPath = config.clientDistPath;
+  const indexHtml = distPath ? path.join(distPath, 'index.html') : null;
+  if (config.serveClient && indexHtml && fs.existsSync(indexHtml)) {
+    app.use(express.static(distPath));
+    app.get(/^(?!\/api(?:\/|$)).*/, (_req, res) => {
+      res.sendFile(indexHtml);
+    });
+  } else {
+    app.get('/', (_req, res) => {
+      res.json({
+        status: 'ok',
+        service: 'AI Chatbot API',
+        health: '/api/health',
+      });
+    });
+  }
 
   app.use(notFoundHandler);
   app.use(errorHandler);

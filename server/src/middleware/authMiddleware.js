@@ -55,23 +55,31 @@ export function signAuthToken(user, config) {
   );
 }
 
-export function setAuthCookie(res, token, config) {
-  res.cookie(config.authCookieName || 'portfolio_ai_token', token, {
+function getCookieOptions(config, includeMaxAge = true) {
+  const sameSite = config.cookieSameSite || (config.nodeEnv === 'production' ? 'none' : 'lax');
+  const secure =
+    typeof config.cookieSecure === 'boolean'
+      ? config.cookieSecure
+      : sameSite === 'none' || config.nodeEnv === 'production';
+
+  const opts = {
     httpOnly: true,
-    sameSite: 'lax',
-    secure: config.nodeEnv === 'production',
+    sameSite,
+    secure,
     path: '/',
-    maxAge: SEVEN_DAYS_MS,
-  });
+  };
+  if (includeMaxAge) {
+    opts.maxAge = SEVEN_DAYS_MS;
+  }
+  return opts;
+}
+
+export function setAuthCookie(res, token, config) {
+  res.cookie(config.authCookieName || 'portfolio_ai_token', token, getCookieOptions(config, true));
 }
 
 export function clearAuthCookie(res, config) {
-  res.clearCookie(config.authCookieName || 'portfolio_ai_token', {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: config.nodeEnv === 'production',
-    path: '/',
-  });
+  res.clearCookie(config.authCookieName || 'portfolio_ai_token', getCookieOptions(config, false));
 }
 
 async function resolveUserFromToken(token, config) {

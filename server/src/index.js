@@ -17,9 +17,10 @@ async function startServer() {
     console.error('Check MONGODB_URI in server/.env and ensure MongoDB is running.');
   }
 
-  server = app.listen(env.port, () => {
+  server = app.listen(env.port, '0.0.0.0', () => {
     console.log(`\nAI Chatbot backend running on http://localhost:${env.port}`);
     console.log(`Health check: http://localhost:${env.port}/api/health`);
+    console.log(`Environment: ${env.nodeEnv}`);
     console.log(`Model: ${env.geminiModel}`);
     if (!env.isGeminiConfigured) {
       console.warn(
@@ -29,6 +30,11 @@ async function startServer() {
     if (!env.isJwtConfigured) {
       console.warn(
         'WARNING: JWT_SECRET is not configured yet. Add JWT_SECRET in server/.env to enable authentication.'
+      );
+    }
+    if (env.nodeEnv === 'production' && env.mongoUri.includes('127.0.0.1')) {
+      console.warn(
+        'WARNING: MONGODB_URI points to localhost in production. Set your MongoDB Atlas URI.'
       );
     }
     console.log('');

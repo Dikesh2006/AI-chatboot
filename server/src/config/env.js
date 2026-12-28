@@ -20,7 +20,7 @@ function parseOrigins(rawOrigins) {
   }
   return rawOrigins
     .split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 }
 
@@ -37,7 +37,17 @@ const isPlaceholderJwt =
   rawJwtSecret.toLowerCase() === 'changeme';
 
 const nodeEnv = process.env.NODE_ENV || 'development';
+const isProd = nodeEnv === 'production';
+const rawCookieSameSite = (process.env.COOKIE_SAMESITE || '').trim().toLowerCase();
+const cookieSameSite =
+  rawCookieSameSite === 'none' || rawCookieSameSite === 'lax' || rawCookieSameSite === 'strict'
+    ? rawCookieSameSite
+    : isProd
+      ? 'none'
+      : 'lax';
+const cookieSecure = cookieSameSite === 'none' ? true : isProd;
 const mongoUri = (process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/ai_chatbot').trim();
+const clientDistPath = path.resolve(serverRoot, '../client/dist');
 
 export const env = {
   nodeEnv,
@@ -51,6 +61,10 @@ export const env = {
   isJwtConfigured: !isPlaceholderJwt,
   jwtExpiresIn: (process.env.JWT_EXPIRES_IN || '7d').trim(),
   authCookieName: 'portfolio_ai_token',
+  cookieSameSite,
+  cookieSecure,
+  serveClient: process.env.SERVE_CLIENT === 'true',
+  clientDistPath,
   clientOrigins: parseOrigins(process.env.CLIENT_ORIGIN),
   rateLimitWindowMs: parsePositiveInt(process.env.RATE_LIMIT_WINDOW_MS, 60000),
   rateLimitMax: parsePositiveInt(process.env.RATE_LIMIT_MAX, 20),

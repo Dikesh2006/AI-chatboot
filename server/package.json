@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "description": "Express backend powering AI Chatbot with MongoDB persistence, JWT authentication, and AI API integration.",
   "main": "src/index.js",
   "scripts": {
@@ -12,6 +15,7 @@
   },
   "dependencies": {
     "@google/genai": "^1.0.0",
+    "ai-chatbot": "file:..",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",

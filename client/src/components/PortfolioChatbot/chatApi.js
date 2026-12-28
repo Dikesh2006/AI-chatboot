@@ -1,8 +1,31 @@
 export const DEFAULT_MAX_CHARS = 1000;
+const AUTH_TOKEN_KEY = 'ai_chatbot_auth_token';
 
 function normalizeBaseUrl(baseUrl) {
   if (!baseUrl) return '';
   return baseUrl.replace(/\/+$/, '');
+}
+
+function getStoredToken() {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.localStorage.getItem(AUTH_TOKEN_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setStoredToken(token) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (token) {
+      window.localStorage.setItem(AUTH_TOKEN_KEY, token);
+    } else {
+      window.localStorage.removeItem(AUTH_TOKEN_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 async function apiRequest(apiBaseUrl, path, { method = 'GET', body, signal } = {}) {
@@ -10,6 +33,10 @@ async function apiRequest(apiBaseUrl, path, { method = 'GET', body, signal } = {
   const headers = {};
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
+  }
+  const token = getStoredToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
   }
 
   let response;
@@ -38,6 +65,9 @@ async function apiRequest(apiBaseUrl, path, { method = 'GET', body, signal } = {
   }
 
   if (!response.ok) {
+    if (response.status === 401 && path !== '/api/auth/login') {
+      setStoredToken(null);
+    }
     const apiErr = new Error(
       data?.error || `Request failed with status ${response.status}. Please try again.`
     );
@@ -59,22 +89,30 @@ export function fetchCurrentUser(apiBaseUrl = '', signal) {
   return apiRequest(apiBaseUrl, '/api/auth/me', { signal });
 }
 
-export function registerUser({ apiBaseUrl = '', name, email, password }) {
-  return apiRequest(apiBaseUrl, '/api/auth/register', {
+export async function registerUser({ apiBaseUrl = '', name, email, password }) {
+  const data = await apiRequest(apiBaseUrl, '/api/auth/register', {
     method: 'POST',
     body: { name, email, password },
   });
+  if (data?.token) setStoredToken(data.token);
+  return data;
 }
 
-export function loginUser({ apiBaseUrl = '', email, password }) {
-  return apiRequest(apiBaseUrl, '/api/auth/login', {
+export async function loginUser({ apiBaseUrl = '', email, password }) {
+  const data = await apiRequest(apiBaseUrl, '/api/auth/login', {
     method: 'POST',
     body: { email, password },
   });
+  if (data?.token) setStoredToken(data.token);
+  return data;
 }
 
-export function logoutUser(apiBaseUrl = '') {
-  return apiRequest(apiBaseUrl, '/api/auth/logout', { method: 'POST' });
+export async function logoutUser(apiBaseUrl = '') {
+  try {
+    return await apiRequest(apiBaseUrl, '/api/auth/logout', { method: 'POST' });
+  } finally {
+    setStoredToken(null);
+  }
 }
 
 /* ---------- Conversations (MongoDB, user-isolated) ---------- */
