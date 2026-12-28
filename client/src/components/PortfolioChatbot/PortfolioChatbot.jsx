@@ -27,7 +27,7 @@ export function PortfolioChatbot({
   suggestedPrompts,
   defaultOpen = false,
   openSignal = null,
-  launcherTooltip = 'Ask AI about my work',
+  launcherTooltip = 'Ask AI Chatbot',
   storageKey,
 }) {
   const [isOpen, setIsOpen] = useState(defaultOpen);
@@ -282,7 +282,7 @@ export function PortfolioChatbot({
           className={`pcb-launcher ${isOpen ? 'is-open' : ''}`}
           onClick={toggleOpen}
           aria-expanded={isOpen}
-          aria-label={isOpen ? 'Close AI portfolio assistant' : 'Open AI portfolio assistant'}
+          aria-label={isOpen ? 'Close AI Chatbot' : 'Open AI Chatbot'}
         >
           <span className="pcb-launcher__glow" aria-hidden="true" />
           <span className="pcb-launcher__icon pcb-launcher__icon--chat" aria-hidden="true">

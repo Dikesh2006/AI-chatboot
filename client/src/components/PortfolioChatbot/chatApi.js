@@ -5,42 +5,26 @@ function normalizeBaseUrl(baseUrl) {
   return baseUrl.replace(/\/+$/, '');
 }
 
-/**
- * Fetches safe public assistant metadata (name, welcome message, starter prompts)
- * and whether GEMINI_API_KEY is configured on the backend.
- */
-export async function fetchAssistantConfig(apiBaseUrl = '', signal) {
-  const url = `${normalizeBaseUrl(apiBaseUrl)}/api/chat/config`;
-  const response = await fetch(url, { method: 'GET', signal });
-
-  if (!response.ok) {
-    throw new Error(`Unable to load assistant config (${response.status}).`);
+async function apiRequest(apiBaseUrl, path, { method = 'GET', body, signal } = {}) {
+  const url = `${normalizeBaseUrl(apiBaseUrl)}${path}`;
+  const headers = {};
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
   }
-
-  return response.json();
-}
-
-/**
- * Sends a message + recent conversation history to the Express backend.
- * The Gemini API key stays strictly on the server.
- */
-export async function sendChatMessage({ apiBaseUrl = '', message, history = [], signal }) {
-  const url = `${normalizeBaseUrl(apiBaseUrl)}/api/chat`;
 
   let response;
   try {
     response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message, history }),
+      method,
+      headers,
+      credentials: 'include',
+      body: body !== undefined ? JSON.stringify(body) : undefined,
       signal,
     });
   } catch (err) {
-    if (err?.name === 'AbortError') {
-      throw err;
-    }
+    if (err?.name === 'AbortError') throw err;
     const networkErr = new Error(
-      'Cannot reach the AI server. Make sure the Node.js backend is running and try again.'
+      'Cannot reach the server. Make sure the Node.js backend is running and try again.'
     );
     networkErr.code = 'NETWORK_ERROR';
     throw networkErr;
@@ -61,6 +45,99 @@ export async function sendChatMessage({ apiBaseUrl = '', message, history = [], 
     apiErr.status = response.status;
     throw apiErr;
   }
+
+  return data;
+}
+
+/* ---------- Public assistant metadata ---------- */
+export function fetchAssistantConfig(apiBaseUrl = '', signal) {
+  return apiRequest(apiBaseUrl, '/api/chat/config', { signal });
+}
+
+/* ---------- Authentication ---------- */
+export function fetchCurrentUser(apiBaseUrl = '', signal) {
+  return apiRequest(apiBaseUrl, '/api/auth/me', { signal });
+}
+
+export function registerUser({ apiBaseUrl = '', name, email, password }) {
+  return apiRequest(apiBaseUrl, '/api/auth/register', {
+    method: 'POST',
+    body: { name, email, password },
+  });
+}
+
+export function loginUser({ apiBaseUrl = '', email, password }) {
+  return apiRequest(apiBaseUrl, '/api/auth/login', {
+    method: 'POST',
+    body: { email, password },
+  });
+}
+
+export function logoutUser(apiBaseUrl = '') {
+  return apiRequest(apiBaseUrl, '/api/auth/logout', { method: 'POST' });
+}
+
+/* ---------- Conversations (MongoDB, user-isolated) ---------- */
+export function fetchConversations(apiBaseUrl = '', signal) {
+  return apiRequest(apiBaseUrl, '/api/conversations', { signal });
+}
+
+export function fetchConversationById({ apiBaseUrl = '', conversationId, signal }) {
+  return apiRequest(apiBaseUrl, `/api/conversations/${encodeURIComponent(conversationId)}`, {
+    signal,
+  });
+}
+
+export function createConversation({ apiBaseUrl = '', title = 'New chat' }) {
+  return apiRequest(apiBaseUrl, '/api/conversations', {
+    method: 'POST',
+    body: { title },
+  });
+}
+
+export function renameConversationApi({ apiBaseUrl = '', conversationId, title }) {
+  return apiRequest(apiBaseUrl, `/api/conversations/${encodeURIComponent(conversationId)}`, {
+    method: 'PATCH',
+    body: { title },
+  });
+}
+
+export function deleteConversationApi({ apiBaseUrl = '', conversationId }) {
+  return apiRequest(apiBaseUrl, `/api/conversations/${encodeURIComponent(conversationId)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function clearAllConversationsApi(apiBaseUrl = '') {
+  return apiRequest(apiBaseUrl, '/api/conversations', { method: 'DELETE' });
+}
+
+/* ---------- Chat completion (auto-saves when authenticated) ---------- */
+export async function sendChatMessage({
+  apiBaseUrl = '',
+  message,
+  displayMessage,
+  conversationId,
+  attachment,
+  isRetry = false,
+  history = [],
+  signal,
+}) {
+  const payload = {
+    message,
+    history,
+  };
+
+  if (conversationId) payload.conversationId = conversationId;
+  if (displayMessage) payload.displayMessage = displayMessage;
+  if (attachment) payload.attachment = { name: attachment.name, size: attachment.size || 0 };
+  if (isRetry) payload.isRetry = true;
+
+  const data = await apiRequest(apiBaseUrl, '/api/chat', {
+    method: 'POST',
+    body: payload,
+    signal,
+  });
 
   if (!data || typeof data.reply !== 'string') {
     const malformedErr = new Error('Received an unexpected response from the server.');

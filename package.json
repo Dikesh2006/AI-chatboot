@@ -1,8 +1,8 @@
 {
-  "name": "portfolio-ai-chatbot",
+  "name": "ai-chatbot",
   "version": "1.0.0",
   "private": true,
-  "description": "Reusable AI portfolio assistant widget (React) with Node.js + Express + Google Gemini (@google/genai) backend.",
+  "description": "AI Chatbot — Modern full-stack AI assistant with React, Node.js, Express, MongoDB, authentication, and persistent user-wise chat history.",
   "scripts": {
     "install:all": "npm --prefix server install && npm --prefix client install",
     "dev:server": "npm --prefix server run dev",

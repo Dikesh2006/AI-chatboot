@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { fetchAssistantConfig, sendChatMessage } from './chatApi.js';
+import {
+  clearAllConversationsApi,
+  deleteConversationApi,
+  fetchAssistantConfig,
+  fetchConversationById,
+  fetchConversations,
+  fetchCurrentUser,
+  loginUser,
+  logoutUser,
+  registerUser,
+  renameConversationApi,
+  sendChatMessage,
+} from './chatApi.js';
 
 const STORAGE_VERSION = 'v2';
 const LEGACY_STORAGE_KEY = 'portfolio_chatbot_history_v1';
@@ -17,7 +29,7 @@ function getPreferredReducedMotion() {
 function makeTitleFromText(text) {
   const cleaned = (text || '').replace(/\s+/g, ' ').trim();
   if (!cleaned) return 'New chat';
-  return cleaned.length > 42 ? `${cleaned.slice(0, 42).trim()}…` : cleaned;
+  return cleaned.length > 48 ? `${cleaned.slice(0, 48).trim()}…` : cleaned;
 }
 
 function sanitizeMessage(m) {
@@ -37,7 +49,7 @@ function sanitizeMessage(m) {
   };
 }
 
-function readStoredConversations(storageKey) {
+function readGuestConversations(storageKey) {
   if (typeof window === 'undefined') return [];
   try {
     const raw = window.localStorage.getItem(storageKey);
@@ -58,7 +70,6 @@ function readStoredConversations(storageKey) {
       }
     }
 
-    // Migrate v1 single-thread history cleanly if present
     const legacyRaw = window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (legacyRaw) {
       const legacyParsed = JSON.parse(legacyRaw);
@@ -80,13 +91,13 @@ function readStoredConversations(storageKey) {
       }
     }
   } catch {
-    // Ignore storage read errors gracefully
+    // Ignore storage errors gracefully
   }
   return [];
 }
 
 const DEFAULT_SETTINGS = {
-  accentTheme: 'emerald', // 'emerald' | 'indigo' | 'cyan' | 'neutral'
+  accentTheme: 'emerald',
   typingAnimation: true,
   enterToSend: true,
 };
@@ -115,19 +126,21 @@ function readSettings() {
 }
 
 export const DEFAULT_PROMPTS = [
-  'Tell me about your background & education',
-  'What is your core tech stack?',
-  'Show me your featured projects',
-  'What roles or internships are you looking for?',
-  'How can I contact you?',
+  'Explain binary search in Java with a dry run',
+  'Symmetric vs Asymmetric encryption in Hinglish',
+  'How does REST API authentication with JWT work?',
+  'What is the developer core tech stack?',
 ];
 
 export const DEFAULT_WELCOME =
-  "Hi! I'm **Portfolio AI**, a personal developer assistant. Ask me about background & education, technical skills, projects, career interests, or contact info.";
+  "Hi! I'm **AI Chatbot**, your intelligent assistant. Ask me anything — Java, DSA, MERN, Cryptography, RGPV exam prep, Hinglish explanations, or portfolio details.";
 
 /**
- * Manages multi-conversation chat history, backend config sync, localStorage
- * persistence, settings, smooth typewriter reveal, aborting, and retries.
+ * Dual-mode chat hook:
+ * - Authenticated user: full permanent MongoDB persistence (user-isolated threads,
+ *   auto-titled conversations, rename/delete/load messages, server-side context).
+ * - Guest / public portfolio widget: seamless localStorage fallback so embedded
+ *   portfolios continue working without forcing login.
  */
 export function useChat({
   apiBaseUrl = '',
@@ -136,26 +149,33 @@ export function useChat({
   initialWelcomeMessage,
   initialSuggestedPrompts,
 }) {
-  const [conversations, setConversations] = useState(() => readStoredConversations(storageKey));
-  const [activeConversationId, setActiveConversationId] = useState(null);
-  const [settings, setSettings] = useState(readSettings);
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
+  const [conversations, setConversations] = useState(() => readGuestConversations(storageKey));
+  const [activeConversationId, setActiveConversationId] = useState(null);
+  const [conversationsLoading, setConversationsLoading] = useState(false);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [historyError, setHistoryError] = useState('');
+
+  const [settings, setSettings] = useState(readSettings);
   const [isLoading, setIsLoading] = useState(false);
   const [typingMessageId, setTypingMessageId] = useState(null);
-  const [errorState, setErrorState] = useState(null); // { message, code, retryText, retryAttachment }
+  const [errorState, setErrorState] = useState(null);
   const [assistantMeta, setAssistantMeta] = useState({
-    assistantName: initialAssistantName || 'Portfolio AI',
-    headline: 'Developer Portfolio Assistant',
+    assistantName: initialAssistantName || 'AI Chatbot',
+    headline: 'AI Chatbot',
     welcomeMessage: initialWelcomeMessage || DEFAULT_WELCOME,
     suggestedPrompts: initialSuggestedPrompts || DEFAULT_PROMPTS,
     geminiConfigured: true,
+    dbConnected: true,
     configLoaded: false,
     backendReachable: true,
   });
 
   const abortRef = useRef(null);
   const typewriterTimerRef = useRef(null);
-  const typingContextRef = useRef(null); // { conversationId, messageId, fullText }
+  const typingContextRef = useRef(null);
   const conversationsRef = useRef(conversations);
   conversationsRef.current = conversations;
 
@@ -164,26 +184,26 @@ export function useChat({
     [conversations, activeConversationId]
   );
 
-  const messages = activeConversation ? activeConversation.messages : [];
+  const messages = activeConversation?.messages || [];
 
-  // Persist completed conversations to localStorage
+  // Persist guest conversations ONLY when signed out
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (user || authLoading || typeof window === 'undefined') return;
     try {
       const sanitized = conversations
         .map((c) => ({
           ...c,
-          messages: c.messages.filter((m) => !m.isPartial).slice(-60),
+          messages: (c.messages || []).filter((m) => !m.isPartial).slice(-60),
         }))
         .filter((c) => c.messages.length > 0)
         .slice(0, 30);
       window.localStorage.setItem(storageKey, JSON.stringify(sanitized));
     } catch {
-      // Ignore storage quota / privacy errors
+      // Ignore storage quota errors
     }
-  }, [conversations, storageKey]);
+  }, [conversations, storageKey, user, authLoading]);
 
-  // Persist UI settings
+  // Persist UI preferences
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
@@ -193,9 +213,26 @@ export function useChat({
     }
   }, [settings]);
 
-  // Fetch safe public metadata from backend on mount
+  const loadUserConversations = useCallback(async () => {
+    setConversationsLoading(true);
+    setHistoryError('');
+    try {
+      const data = await fetchConversations(apiBaseUrl);
+      const list = Array.isArray(data?.conversations)
+        ? data.conversations.map((c) => ({ ...c, messages: [], loaded: false }))
+        : [];
+      setConversations(list);
+    } catch (err) {
+      setHistoryError(err?.message || 'Could not load chat history.');
+    } finally {
+      setConversationsLoading(false);
+    }
+  }, [apiBaseUrl]);
+
+  // Check active session + public assistant config on mount
   useEffect(() => {
     const controller = new AbortController();
+
     fetchAssistantConfig(apiBaseUrl, controller.signal)
       .then((cfg) => {
         setAssistantMeta((prev) => ({
@@ -209,6 +246,7 @@ export function useChat({
               ? cfg.suggestedPrompts
               : prev.suggestedPrompts),
           geminiConfigured: Boolean(cfg.geminiConfigured),
+          dbConnected: cfg.dbConnected !== false,
           configLoaded: true,
           backendReachable: true,
         }));
@@ -222,8 +260,29 @@ export function useChat({
         }));
       });
 
+    fetchCurrentUser(apiBaseUrl, controller.signal)
+      .then((data) => {
+        if (data?.user) {
+          setUser(data.user);
+        }
+      })
+      .catch(() => {
+        // Not signed in — stay in guest mode silently
+      })
+      .finally(() => {
+        setAuthLoading(false);
+      });
+
     return () => controller.abort();
   }, [apiBaseUrl, initialAssistantName, initialWelcomeMessage, initialSuggestedPrompts]);
+
+  // Whenever authenticated user changes, fetch their MongoDB conversations
+  useEffect(() => {
+    if (authLoading) return;
+    if (user) {
+      loadUserConversations();
+    }
+  }, [user, authLoading, loadUserConversations]);
 
   const stopTypewriter = useCallback((completeImmediately = false) => {
     if (typewriterTimerRef.current) {
@@ -240,7 +299,7 @@ export function useChat({
           c.id === ctx.conversationId
             ? {
                 ...c,
-                messages: c.messages.map((m) =>
+                messages: (c.messages || []).map((m) =>
                   m.id === ctx.messageId
                     ? { ...m, content: ctx.fullText, isPartial: false }
                     : m
@@ -262,8 +321,8 @@ export function useChat({
   }, []);
 
   const revealAssistantMessage = useCallback(
-    (conversationId, fullText, timestamp) => {
-      const messageId = createId('ai');
+    (conversationId, messageObj) => {
+      const { id: messageId, content: fullText, timestamp } = messageObj;
       const shouldSkipAnim =
         !settings.typingAnimation || getPreferredReducedMotion() || fullText.length <= 20;
 
@@ -275,7 +334,7 @@ export function useChat({
                   ...c,
                   updatedAt: timestamp,
                   messages: [
-                    ...c.messages,
+                    ...(c.messages || []),
                     { id: messageId, role: 'assistant', content, timestamp, isPartial },
                   ],
                 }
@@ -306,7 +365,7 @@ export function useChat({
             c.id === conversationId
               ? {
                   ...c,
-                  messages: c.messages.map((m) =>
+                  messages: (c.messages || []).map((m) =>
                     m.id === messageId ? { ...m, content: slice, isPartial: !done } : m
                   ),
                 }
@@ -332,12 +391,13 @@ export function useChat({
     }
     stopTypewriter(true);
     setIsLoading(false);
+    setMessagesLoading(false);
     setErrorState(null);
     setActiveConversationId(null);
   }, [stopTypewriter]);
 
   const selectConversation = useCallback(
-    (conversationId) => {
+    async (conversationId) => {
       if (conversationId === activeConversationId) return;
       if (abortRef.current) {
         abortRef.current.abort();
@@ -347,26 +407,107 @@ export function useChat({
       setIsLoading(false);
       setErrorState(null);
       setActiveConversationId(conversationId);
+
+      // Authenticated mode: load full persisted messages from MongoDB
+      if (user) {
+        setMessagesLoading(true);
+        try {
+          const data = await fetchConversationById({ apiBaseUrl, conversationId });
+          const cleanMsgs = Array.isArray(data?.messages)
+            ? data.messages.map(sanitizeMessage).filter(Boolean)
+            : [];
+          setConversations((prev) =>
+            prev.map((c) =>
+              c.id === conversationId
+                ? {
+                    ...c,
+                    ...(data.conversation || {}),
+                    messages: cleanMsgs,
+                    loaded: true,
+                  }
+                : c
+            )
+          );
+        } catch (err) {
+          setErrorState({
+            message: err?.message || 'Unable to load messages for this conversation.',
+            code: err?.code || 'LOAD_ERROR',
+            retryText: null,
+          });
+        } finally {
+          setMessagesLoading(false);
+        }
+      }
     },
-    [activeConversationId, stopTypewriter]
+    [activeConversationId, apiBaseUrl, stopTypewriter, user]
+  );
+
+  const renameConversation = useCallback(
+    async (conversationId, newTitle) => {
+      const title = (newTitle || '').trim();
+      if (!title) return;
+
+      if (user) {
+        const previousList = conversationsRef.current;
+        setConversations((prev) =>
+          prev.map((c) => (c.id === conversationId ? { ...c, title } : c))
+        );
+        try {
+          const data = await renameConversationApi({ apiBaseUrl, conversationId, title });
+          if (data?.conversation) {
+            setConversations((prev) =>
+              prev.map((c) =>
+                c.id === conversationId
+                  ? { ...c, title: data.conversation.title, updatedAt: data.conversation.updatedAt }
+                  : c
+              )
+            );
+          }
+        } catch (err) {
+          setConversations(previousList);
+          setHistoryError(err?.message || 'Failed to rename conversation.');
+        }
+      } else {
+        setConversations((prev) =>
+          prev.map((c) => (c.id === conversationId ? { ...c, title } : c))
+        );
+      }
+    },
+    [apiBaseUrl, user]
   );
 
   const deleteConversation = useCallback(
-    (conversationId) => {
+    async (conversationId) => {
       if (typingContextRef.current?.conversationId === conversationId) {
         stopTypewriter(false);
       }
-      setConversations((prev) => prev.filter((c) => c.id !== conversationId));
-      if (activeConversationId === conversationId) {
-        setActiveConversationId(null);
-        setErrorState(null);
+
+      if (user) {
+        const previousList = conversationsRef.current;
+        setConversations((prev) => prev.filter((c) => c.id !== conversationId));
+        if (activeConversationId === conversationId) {
+          setActiveConversationId(null);
+          setErrorState(null);
+        }
+        try {
+          await deleteConversationApi({ apiBaseUrl, conversationId });
+        } catch (err) {
+          setConversations(previousList);
+          setHistoryError(err?.message || 'Failed to delete conversation.');
+        }
+      } else {
+        setConversations((prev) => prev.filter((c) => c.id !== conversationId));
+        if (activeConversationId === conversationId) {
+          setActiveConversationId(null);
+          setErrorState(null);
+        }
       }
     },
-    [activeConversationId, stopTypewriter]
+    [activeConversationId, apiBaseUrl, stopTypewriter, user]
   );
 
   const sendMessage = useCallback(
-    async (rawText, { isRetry = false, attachment = null } = {}) => {
+    async (rawText, { isRetry = false, attachment = null, targetConvId = null } = {}) => {
       const displayText = (rawText || '').trim();
       if (!displayText && !attachment) return;
       if (isLoading) return;
@@ -377,11 +518,10 @@ export function useChat({
 
       setErrorState(null);
 
-      // Build backend payload within the existing 1000-char limit without touching server logic
       let payloadMessage = displayText;
       if (attachment?.content) {
         const header = `[Attached file: ${attachment.name}]\n`;
-        const prefix = displayText ? `${displayText}\n\n${header}` : `${header}`;
+        const prefix = displayText ? `${displayText}\n\n${header}` : header;
         const remaining = Math.max(0, 995 - prefix.length);
         const snippet = attachment.content.slice(0, remaining);
         payloadMessage = `${prefix}${snippet}`.trim().slice(0, 1000);
@@ -389,16 +529,18 @@ export function useChat({
         payloadMessage = displayText.slice(0, 1000);
       }
 
+      const finalDisplayText = displayText || `Shared file: ${attachment.name}`;
       const now = new Date().toISOString();
-      let targetConversationId = activeConversationId;
+      let convId = targetConvId || activeConversationId;
       let historyPayload = [];
+      let tempConvId = null;
 
-      const existingConv = targetConversationId
-        ? conversationsRef.current.find((c) => c.id === targetConversationId)
+      const existingConv = convId
+        ? conversationsRef.current.find((c) => c.id === convId)
         : null;
 
-      if (existingConv) {
-        historyPayload = existingConv.messages
+      if (existingConv && !user) {
+        historyPayload = (existingConv.messages || [])
           .filter((m) => !m.isPartial)
           .slice(-12)
           .map((m) => ({
@@ -407,35 +549,38 @@ export function useChat({
           }));
       }
 
+      const tempUserMsgId = createId('user');
       if (!isRetry) {
         const userMessage = {
-          id: createId('user'),
+          id: tempUserMsgId,
           role: 'user',
-          content: displayText || `Shared file: ${attachment.name}`,
+          content: finalDisplayText,
           attachment: attachment ? { name: attachment.name, size: attachment.size || 0 } : null,
           timestamp: now,
           isPartial: false,
         };
 
         if (!existingConv) {
-          targetConversationId = createId('chat');
+          tempConvId = createId('temp-chat');
+          convId = tempConvId;
           const newConversation = {
-            id: targetConversationId,
-            title: makeTitleFromText(userMessage.content),
+            id: tempConvId,
+            title: makeTitleFromText(finalDisplayText),
             createdAt: now,
             updatedAt: now,
+            loaded: true,
             messages: [userMessage],
           };
           setConversations((prev) => [newConversation, ...prev]);
-          setActiveConversationId(targetConversationId);
+          setActiveConversationId(tempConvId);
         } else {
           setConversations((prev) =>
             prev.map((c) =>
-              c.id === targetConversationId
+              c.id === convId
                 ? {
                     ...c,
                     updatedAt: now,
-                    messages: [...c.messages, userMessage],
+                    messages: [...(c.messages || []), userMessage],
                   }
                 : c
             )
@@ -447,11 +592,17 @@ export function useChat({
       const controller = new AbortController();
       abortRef.current = controller;
 
+      const isTempId = String(convId || '').startsWith('temp-chat-');
+
       try {
         const result = await sendChatMessage({
           apiBaseUrl,
           message: payloadMessage,
-          history: historyPayload,
+          displayMessage: finalDisplayText,
+          conversationId: user && !isTempId ? convId : undefined,
+          attachment,
+          isRetry,
+          history: user ? [] : historyPayload,
           signal: controller.signal,
         });
 
@@ -461,11 +612,64 @@ export function useChat({
           backendReachable: true,
         }));
 
-        revealAssistantMessage(
-          targetConversationId,
-          result.reply,
-          result.timestamp || new Date().toISOString()
-        );
+        // Authenticated response: swap optimistic temp IDs with authoritative MongoDB IDs
+        if (user && result.conversation) {
+          const savedConv = result.conversation;
+          const savedUserMsg = result.userMessage ? sanitizeMessage(result.userMessage) : null;
+          const savedAiMsg = result.assistantMessage
+            ? sanitizeMessage(result.assistantMessage)
+            : {
+                id: createId('ai'),
+                role: 'assistant',
+                content: result.reply,
+                timestamp: result.timestamp || new Date().toISOString(),
+              };
+
+          setConversations((prev) => {
+            const existsIdx = prev.findIndex((c) => c.id === convId);
+            const updated = prev.map((c) => {
+              if (c.id !== convId) return c;
+              const updatedMsgs = (c.messages || []).map((m) =>
+                savedUserMsg && m.id === tempUserMsgId ? savedUserMsg : m
+              );
+              return {
+                ...c,
+                id: savedConv.id,
+                title: savedConv.title,
+                updatedAt: savedConv.updatedAt,
+                loaded: true,
+                messages: updatedMsgs,
+              };
+            });
+
+            if (existsIdx === -1) {
+              return [
+                {
+                  ...savedConv,
+                  loaded: true,
+                  messages: savedUserMsg ? [savedUserMsg] : [],
+                },
+                ...updated,
+              ];
+            }
+
+            // Reorder so latest updated conversation sits at top
+            const target = updated.find((c) => c.id === savedConv.id);
+            const rest = updated.filter((c) => c.id !== savedConv.id);
+            return target ? [target, ...rest] : updated;
+          });
+
+          setActiveConversationId(savedConv.id);
+          revealAssistantMessage(savedConv.id, savedAiMsg);
+        } else {
+          // Guest mode
+          revealAssistantMessage(convId, {
+            id: createId('ai'),
+            role: 'assistant',
+            content: result.reply,
+            timestamp: result.timestamp || new Date().toISOString(),
+          });
+        }
       } catch (err) {
         if (err?.name === 'AbortError') return;
         setErrorState({
@@ -473,6 +677,7 @@ export function useChat({
           code: err?.code || 'ERROR',
           retryText: displayText,
           retryAttachment: attachment,
+          retryConvId: convId,
         });
         if (err?.code === 'GEMINI_NOT_CONFIGURED') {
           setAssistantMeta((prev) => ({ ...prev, geminiConfigured: false }));
@@ -494,16 +699,18 @@ export function useChat({
       revealAssistantMessage,
       stopTypewriter,
       typingMessageId,
+      user,
     ]
   );
 
   const retryLast = useCallback(() => {
-    if (!errorState) return;
+    if (!errorState?.retryText && !errorState?.retryAttachment) return;
     sendMessage(errorState.retryText, {
       isRetry: true,
       attachment: errorState.retryAttachment || null,
+      targetConvId: errorState.retryConvId || activeConversationId,
     });
-  }, [errorState, sendMessage]);
+  }, [activeConversationId, errorState, sendMessage]);
 
   const clearChat = useCallback(() => {
     if (activeConversationId) {
@@ -513,7 +720,7 @@ export function useChat({
     }
   }, [activeConversationId, deleteConversation, startNewChat]);
 
-  const clearAllHistory = useCallback(() => {
+  const clearAllHistory = useCallback(async () => {
     if (abortRef.current) {
       abortRef.current.abort();
       abortRef.current = null;
@@ -521,26 +728,82 @@ export function useChat({
     stopTypewriter(false);
     setIsLoading(false);
     setErrorState(null);
-    setConversations([]);
-    setActiveConversationId(null);
-    if (typeof window !== 'undefined') {
+
+    if (user) {
       try {
-        window.localStorage.removeItem(storageKey);
-        window.localStorage.removeItem(LEGACY_STORAGE_KEY);
-      } catch {
-        // Ignore errors
+        await clearAllConversationsApi(apiBaseUrl);
+        setConversations([]);
+        setActiveConversationId(null);
+      } catch (err) {
+        setHistoryError(err?.message || 'Failed to clear history.');
+      }
+    } else {
+      setConversations([]);
+      setActiveConversationId(null);
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.removeItem(storageKey);
+          window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+        } catch {
+          // Ignore errors
+        }
       }
     }
-  }, [stopTypewriter, storageKey]);
+  }, [apiBaseUrl, stopTypewriter, storageKey, user]);
+
+  const login = useCallback(
+    async ({ email, password }) => {
+      const data = await loginUser({ apiBaseUrl, email, password });
+      stopTypewriter(false);
+      setActiveConversationId(null);
+      setErrorState(null);
+      setHistoryError('');
+      setUser(data.user);
+      return data.user;
+    },
+    [apiBaseUrl, stopTypewriter]
+  );
+
+  const register = useCallback(
+    async ({ name, email, password }) => {
+      const data = await registerUser({ apiBaseUrl, name, email, password });
+      stopTypewriter(false);
+      setActiveConversationId(null);
+      setErrorState(null);
+      setHistoryError('');
+      setUser(data.user);
+      return data.user;
+    },
+    [apiBaseUrl, stopTypewriter]
+  );
+
+  const logout = useCallback(async () => {
+    try {
+      await logoutUser(apiBaseUrl);
+    } catch {
+      // Clear local view regardless
+    }
+    stopTypewriter(false);
+    setUser(null);
+    setActiveConversationId(null);
+    setErrorState(null);
+    setHistoryError('');
+    setConversations(readGuestConversations(storageKey));
+  }, [apiBaseUrl, stopTypewriter, storageKey]);
 
   const updateSettings = useCallback((patch) => {
     setSettings((prev) => ({ ...prev, ...patch }));
   }, []);
 
   return {
+    user,
+    authLoading,
     conversations,
     activeConversation,
     activeConversationId,
+    conversationsLoading,
+    messagesLoading,
+    historyError,
     messages,
     isLoading,
     isTyping: Boolean(typingMessageId),
@@ -549,11 +812,16 @@ export function useChat({
     assistantMeta,
     settings,
     updateSettings,
+    login,
+    register,
+    logout,
     sendMessage,
     retryLast,
     startNewChat,
     selectConversation,
+    renameConversation,
     deleteConversation,
+    refreshConversations: loadUserConversations,
     clearChat,
     clearAllHistory,
     finishTyping: () => stopTypewriter(true),

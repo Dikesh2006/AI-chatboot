@@ -2,7 +2,13 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { createChatRouter } from './routes/chatRoutes.js';
-import { createChatRateLimiter } from './middleware/rateLimiter.js';
+import { createAuthRouter } from './routes/authRoutes.js';
+import { createConversationRouter } from './routes/conversationRoutes.js';
+import {
+  createAuthRateLimiter,
+  createChatRateLimiter,
+} from './middleware/rateLimiter.js';
+import { createAuthMiddleware } from './middleware/authMiddleware.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createGeminiService } from './services/geminiService.js';
 
@@ -25,8 +31,9 @@ export function createApp({ config, portfolioData, geminiClient = null }) {
         }
         return callback(null, false);
       },
-      methods: ['GET', 'POST', 'OPTIONS'],
-      allowedHeaders: ['Content-Type'],
+      credentials: true,
+      methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
     })
   );
 
@@ -43,9 +50,22 @@ export function createApp({ config, portfolioData, geminiClient = null }) {
     max: config.rateLimitMax,
   });
 
+  const authRateLimiter = createAuthRateLimiter();
+  const { requireAuth, optionalAuth } = createAuthMiddleware(config);
+
+  app.use(
+    '/api/auth',
+    createAuthRouter({ config, requireAuth, authRateLimiter })
+  );
+
+  app.use(
+    '/api/conversations',
+    createConversationRouter({ requireAuth })
+  );
+
   app.use(
     '/api',
-    createChatRouter({ geminiService, portfolioData, chatRateLimiter })
+    createChatRouter({ geminiService, portfolioData, chatRateLimiter, optionalAuth })
   );
 
   app.use(notFoundHandler);

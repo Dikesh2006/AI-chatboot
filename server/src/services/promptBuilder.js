@@ -20,14 +20,14 @@ function isRealValue(value) {
 }
 
 /**
- * Builds the system instruction for a general-purpose AI Personal Assistant
+ * Builds the system instruction for a general-purpose AI Chatbot
  * that can answer any question (coding, exams, RGPV syllabus, DSA, Hinglish,
  * general knowledge, career) while keeping verified portfolio data available
  * as additional knowledge whenever asked about the developer.
  */
 export function buildSystemInstruction(portfolioData) {
   const assistantName =
-    portfolioData?.assistantConfig?.assistantName || 'Portfolio AI';
+    portfolioData?.assistantConfig?.assistantName || 'AI Chatbot';
   const ownerNameRaw = portfolioData?.owner?.name;
   const ownerDisplay = isRealValue(ownerNameRaw)
     ? ownerNameRaw.trim()
@@ -36,7 +36,7 @@ export function buildSystemInstruction(portfolioData) {
   const knowledgeJson = JSON.stringify(portfolioData, null, 2);
 
   return [
-    `You are ${assistantName}, a friendly, smart, general-purpose AI Personal Assistant (similar to ChatGPT) created for ${ownerDisplay}'s developer portfolio.`,
+    `You are ${assistantName}, a friendly, smart, general-purpose AI assistant (similar to ChatGPT) integrated with ${ownerDisplay}'s developer portfolio.`,
     '',
     'CORE BEHAVIOR:',
     '1. Answer ALL types of questions helpfully — never refuse or deflect a question just because it is unrelated to the portfolio.',
@@ -93,14 +93,14 @@ export function getPublicAssistantConfig(portfolioData) {
 
   return {
     assistantName:
-      portfolioData?.assistantConfig?.assistantName || 'Portfolio AI',
+      portfolioData?.assistantConfig?.assistantName || 'AI Chatbot',
     ownerName,
     headline: isRealValue(portfolioData?.owner?.headline)
       ? portfolioData.owner.headline.trim()
-      : 'AI Personal Assistant',
+      : 'AI Chatbot',
     welcomeMessage: `Hi! I'm **${
-      portfolioData?.assistantConfig?.assistantName || 'Portfolio AI'
-    }**, your personal AI assistant. Ask me anything — Java, DSA, MERN, Cryptography, RGPV exam prep, Hinglish explanations, or details about ${
+      portfolioData?.assistantConfig?.assistantName || 'AI Chatbot'
+    }**, your intelligent assistant. Ask me anything — Java, DSA, MERN, Cryptography, RGPV exam prep, Hinglish explanations, or details about ${
       ownerName || 'the developer'
     }'s portfolio.`,
     suggestedPrompts,

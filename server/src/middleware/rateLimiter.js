@@ -12,3 +12,16 @@ export function createChatRateLimiter({ windowMs, max }) {
     },
   });
 }
+
+export function createAuthRateLimiter({ windowMs = 15 * 60 * 1000, max = 30 } = {}) {
+  return rateLimit({
+    windowMs,
+    max,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      error: 'Too many authentication attempts. Please wait a moment and try again.',
+      code: 'AUTH_RATE_LIMITED',
+    },
+  });
+}

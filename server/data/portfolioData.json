@@ -74,7 +74,7 @@
     "phone": ""
   },
   "assistantConfig": {
-    "assistantName": "Portfolio AI",
+    "assistantName": "AI Chatbot",
     "tone": "Professional, warm, concise, and helpful — like an executive personal assistant representing a developer to recruiters, hiring managers, and collaborators.",
     "suggestedPrompts": [
       "Tell me about your background & education",

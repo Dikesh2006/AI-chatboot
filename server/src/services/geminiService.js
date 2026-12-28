@@ -34,7 +34,7 @@ function mapGeminiError(error) {
     rawMessage.includes('unauthorized')
   ) {
     return new AppError(
-      'The AI service authentication failed. Please verify GEMINI_API_KEY in server/.env.',
+      'The AI service authentication failed. Please check the API key configuration on the server.',
       502,
       'GEMINI_AUTH_ERROR'
     );
@@ -55,7 +55,7 @@ function mapGeminiError(error) {
 
   if (status === 404 || rawMessage.includes('not found')) {
     return new AppError(
-      'The configured Gemini model could not be found. Check GEMINI_MODEL in server/.env.',
+      'The configured AI model could not be found. Please check server configuration.',
       502,
       'GEMINI_MODEL_NOT_FOUND'
     );
@@ -102,7 +102,7 @@ export function createGeminiService({ config, portfolioData, client = null }) {
     async generateReply({ message, history = [] }) {
       if (!aiClient) {
         throw new AppError(
-          'Gemini API key is not configured yet. Add GEMINI_API_KEY to server/.env and restart the backend.',
+          'The AI service is not configured yet. Please set the API key in server/.env and restart the backend.',
           503,
           'GEMINI_NOT_CONFIGURED'
         );

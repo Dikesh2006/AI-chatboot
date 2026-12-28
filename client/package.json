@@ -1,16 +1,15 @@
 {
-  "name": "portfolio-chatbot-client",
+  "name": "ai-chatbot-client",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Reusable React PortfolioChatbot widget with a minimal dark-theme preview host.",
+  "description": "React frontend for AI Chatbot with a dark ChatGPT-inspired workspace and reusable floating widget.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview"
   },
   "dependencies": {
-    "portfolio-ai-chatbot": "file:..",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

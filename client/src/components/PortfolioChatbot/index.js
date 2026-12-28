@@ -1,4 +1,5 @@
 export { PortfolioChatbot, default } from './PortfolioChatbot.jsx';
+export { AuthModal } from './AuthModal.jsx';
 export { ChatSidebar } from './ChatSidebar.jsx';
 export { ChatSettingsModal } from './ChatSettingsModal.jsx';
 export { ChatMessage } from './ChatMessage.jsx';

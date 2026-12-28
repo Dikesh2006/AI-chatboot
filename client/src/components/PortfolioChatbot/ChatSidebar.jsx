@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 function groupConversations(conversations) {
   const today = [];
@@ -19,20 +19,56 @@ function groupConversations(conversations) {
 }
 
 export function ChatSidebar({
-  assistantName = 'Portfolio AI',
+  assistantName = 'AI Chatbot',
   conversations = [],
   activeConversationId,
+  user = null,
+  conversationsLoading = false,
+  historyError = '',
   isOpen = true,
   isMobileOpen = false,
   backendReachable = true,
   geminiConfigured = true,
   onNewChat,
   onSelectConversation,
+  onRenameConversation,
   onDeleteConversation,
+  onRefreshConversations,
+  onOpenAuth,
+  onLogout,
   onOpenSettings,
   onToggleSidebar,
   onCloseMobile,
 }) {
+  const [editingId, setEditingId] = useState(null);
+  const [draftTitle, setDraftTitle] = useState('');
+  const editInputRef = useRef(null);
+
+  useEffect(() => {
+    if (editingId && editInputRef.current) {
+      editInputRef.current.focus();
+      editInputRef.current.select();
+    }
+  }, [editingId]);
+
+  const beginRename = (conv, e) => {
+    e.stopPropagation();
+    setEditingId(conv.id);
+    setDraftTitle(conv.title);
+  };
+
+  const commitRename = async (conv) => {
+    const trimmed = draftTitle.trim();
+    setEditingId(null);
+    if (!trimmed || trimmed === conv.title) return;
+    await onRenameConversation?.(conv.id, trimmed);
+  };
+
+  const cancelRename = () => {
+    setEditingId(null);
+    setDraftTitle('');
+  };
+
   const { today, earlier } = groupConversations(conversations);
   const isHealthy = backendReachable && geminiConfigured;
 
@@ -44,47 +80,89 @@ export function ChatSidebar({
         <ul className="cg-history-list">
           {items.map((conv) => {
             const isActive = conv.id === activeConversationId;
+            const isEditing = editingId === conv.id;
             return (
               <li key={conv.id} className="cg-history-item-wrap">
-                <button
-                  type="button"
-                  className={`cg-history-item ${isActive ? 'is-active' : ''}`}
-                  onClick={() => {
-                    onSelectConversation(conv.id);
-                    onCloseMobile?.();
-                  }}
-                  title={conv.title}
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.75"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="cg-history-item__icon"
-                    aria-hidden="true"
-                  >
-                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                  </svg>
-                  <span className="cg-history-item__title">{conv.title}</span>
-                </button>
-                <button
-                  type="button"
-                  className="cg-history-delete"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDeleteConversation(conv.id);
-                  }}
-                  aria-label={`Delete conversation ${conv.title}`}
-                  title="Delete chat"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M3 6h18" />
-                    <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
-                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                  </svg>
-                </button>
+                {isEditing ? (
+                  <input
+                    ref={editInputRef}
+                    type="text"
+                    className="cg-history-rename-input"
+                    value={draftTitle}
+                    maxLength={100}
+                    onChange={(e) => setDraftTitle(e.target.value)}
+                    onBlur={() => commitRename(conv)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        commitRename(conv);
+                      } else if (e.key === 'Escape') {
+                        e.preventDefault();
+                        cancelRename();
+                      }
+                    }}
+                    aria-label="Rename conversation"
+                  />
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className={`cg-history-item ${isActive ? 'is-active' : ''}`}
+                      onClick={() => {
+                        onSelectConversation(conv.id);
+                        onCloseMobile?.();
+                      }}
+                      title={conv.title}
+                    >
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="cg-history-item__icon"
+                        aria-hidden="true"
+                      >
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                      </svg>
+                      <span className="cg-history-item__title">{conv.title}</span>
+                    </button>
+
+                    <div className="cg-history-actions">
+                      {onRenameConversation && (
+                        <button
+                          type="button"
+                          className="cg-history-action-btn"
+                          onClick={(e) => beginRename(conv, e)}
+                          aria-label={`Rename ${conv.title}`}
+                          title="Rename chat"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M12 20h9" />
+                            <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+                          </svg>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="cg-history-action-btn is-danger"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onDeleteConversation(conv.id);
+                        }}
+                        aria-label={`Delete ${conv.title}`}
+                        title="Delete chat"
+                      >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M3 6h18" />
+                          <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
+                          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                        </svg>
+                      </button>
+                    </div>
+                  </>
+                )}
               </li>
             );
           })}
@@ -156,13 +234,32 @@ export function ChatSidebar({
           </button>
 
           <nav className="cg-sidebar__scroll" aria-label="Chat history">
-            {conversations.length === 0 ? (
+            {conversationsLoading ? (
+              <div className="cg-history-skeleton" aria-label="Loading conversations">
+                <span />
+                <span />
+                <span />
+              </div>
+            ) : historyError ? (
+              <div className="cg-history-error">
+                <p>{historyError}</p>
+                {onRefreshConversations && (
+                  <button type="button" onClick={onRefreshConversations}>
+                    Retry
+                  </button>
+                )}
+              </div>
+            ) : conversations.length === 0 ? (
               <div className="cg-history-empty">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                 </svg>
                 <p>No conversations yet</p>
-                <span>Your chats will appear here automatically.</span>
+                <span>
+                  {user
+                    ? 'Your chats will be saved to your account.'
+                    : 'Sign in to sync chats across sessions.'}
+                </span>
               </div>
             ) : (
               <>
@@ -173,6 +270,49 @@ export function ChatSidebar({
           </nav>
 
           <div className="cg-sidebar__footer">
+            {user ? (
+              <div className="cg-account-card">
+                <div className="cg-account-avatar" aria-hidden="true">
+                  {(user.name || user.email || 'U').slice(0, 1).toUpperCase()}
+                </div>
+                <div className="cg-account-meta">
+                  <span className="cg-account-name" title={user.name}>{user.name}</span>
+                  <span className="cg-account-email" title={user.email}>{user.email}</span>
+                </div>
+                <button
+                  type="button"
+                  className="cg-icon-btn cg-logout-btn"
+                  onClick={onLogout}
+                  aria-label="Sign out"
+                  title="Sign out"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                    <polyline points="16 17 21 12 16 7" />
+                    <line x1="21" y1="12" x2="9" y2="12" />
+                  </svg>
+                </button>
+              </div>
+            ) : (
+              onOpenAuth && (
+                <button
+                  type="button"
+                  className="cg-signin-sidebar-btn"
+                  onClick={() => {
+                    onOpenAuth();
+                    onCloseMobile?.();
+                  }}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                    <polyline points="10 17 15 12 10 7" />
+                    <line x1="15" y1="12" x2="3" y2="12" />
+                  </svg>
+                  <span>Sign in to save history</span>
+                </button>
+              )
+            )}
+
             <button
               type="button"
               className="cg-settings-btn"
@@ -195,8 +335,10 @@ export function ChatSidebar({
                     {!backendReachable
                       ? 'Backend offline'
                       : !geminiConfigured
-                        ? 'API key needed'
-                        : 'Gemini connected'}
+                        ? 'Setup needed'
+                        : user
+                          ? 'Cloud synced'
+                          : 'AI ready'}
                   </span>
                 </div>
               </div>

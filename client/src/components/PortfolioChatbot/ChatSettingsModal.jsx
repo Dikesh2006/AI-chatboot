@@ -45,7 +45,7 @@ export function ChatSettingsModal({
         <div className="cg-modal__header">
           <div>
             <h2 className="cg-modal__title">Settings</h2>
-            <p className="cg-modal__sub">Customize your assistant experience</p>
+            <p className="cg-modal__sub">Customize your AI Chatbot experience</p>
           </div>
           <button
             type="button"
@@ -116,7 +116,7 @@ export function ChatSettingsModal({
           <div className="cg-setting-row">
             <div>
               <div className="cg-setting-label">API connection</div>
-              <div className="cg-setting-desc">Live status of your Express + Gemini backend</div>
+              <div className="cg-setting-desc">Live status of your AI Chatbot backend</div>
             </div>
             <span
               className={`cg-status-badge ${

@@ -18,10 +18,10 @@ export function ChatHeader({
     : isTyping
       ? 'Typing...'
       : !backendReachable
-        ? 'Backend offline'
+        ? 'Offline'
         : !geminiConfigured
-          ? 'API key needed'
-          : headline || 'Online · Gemini AI';
+          ? 'Setup needed'
+          : headline || 'Online';
 
   const statusModifier = isLoading || isTyping
     ? 'is-busy'

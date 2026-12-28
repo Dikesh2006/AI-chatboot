@@ -24,7 +24,7 @@ export function ChatInput({
   maxLength = DEFAULT_MAX_CHARS,
   autoFocus = false,
   variant = 'widget', // 'widget' | 'workspace'
-  placeholder = 'Message Portfolio AI...',
+  placeholder = 'Message AI Chatbot...',
 }) {
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -166,7 +166,7 @@ export function ChatInput({
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
-          aria-label="Message the portfolio AI assistant"
+          aria-label="Message AI Chatbot"
         />
 
         {isTyping && !disabled ? (
@@ -213,6 +213,6 @@ export function ChatInput({
 
 function assistantDisclaimer(variant) {
   return variant === 'workspace'
-    ? 'AI Personal Assistant · Powered by Google Gemini · Double-check important details'
-    : 'AI Assistant · Powered by Google Gemini';
+    ? 'AI Chatbot can make mistakes. Please double-check important details.'
+    : 'AI Chatbot';
 }

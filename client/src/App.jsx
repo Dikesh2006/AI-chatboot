@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  AuthModal,
   ChatInput,
   ChatMessage,
   ChatSettingsModal,
@@ -78,6 +79,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const [inputValue, setInputValue] = useState('');
   const [attachment, setAttachment] = useState(null);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
@@ -85,9 +87,13 @@ export default function App() {
   const scrollAreaRef = useRef(null);
 
   const {
+    user,
     conversations,
     activeConversation,
     activeConversationId,
+    conversationsLoading,
+    messagesLoading,
+    historyError,
     messages,
     isLoading,
     isTyping,
@@ -96,11 +102,16 @@ export default function App() {
     assistantMeta,
     settings,
     updateSettings,
+    login,
+    register,
+    logout,
     sendMessage,
     retryLast,
     startNewChat,
     selectConversation,
+    renameConversation,
     deleteConversation,
+    refreshConversations,
     clearAllHistory,
     finishTyping,
   } = useChat({ apiBaseUrl: API_BASE_URL });
@@ -183,13 +194,20 @@ export default function App() {
         assistantName={assistantMeta.assistantName}
         conversations={conversations}
         activeConversationId={activeConversationId}
+        user={user}
+        conversationsLoading={conversationsLoading}
+        historyError={historyError}
         isOpen={sidebarOpen}
         isMobileOpen={mobileSidebarOpen}
         backendReachable={assistantMeta.backendReachable}
         geminiConfigured={assistantMeta.geminiConfigured}
         onNewChat={startNewChat}
         onSelectConversation={selectConversation}
+        onRenameConversation={renameConversation}
         onDeleteConversation={deleteConversation}
+        onRefreshConversations={refreshConversations}
+        onOpenAuth={() => setAuthModalOpen(true)}
+        onLogout={logout}
         onOpenSettings={() => setSettingsOpen(true)}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
         onCloseMobile={() => setMobileSidebarOpen(false)}
@@ -229,7 +247,7 @@ export default function App() {
 
             <div className="cg-model-pill">
               <span className="cg-model-pill__name">{assistantMeta.assistantName}</span>
-              <span className="cg-model-pill__tag">Gemini</span>
+              <span className="cg-model-pill__tag">AI</span>
             </div>
 
             {activeConversation && (
@@ -246,8 +264,8 @@ export default function App() {
                 !assistantMeta.backendReachable
                   ? 'Start backend with npm run dev:server'
                   : !assistantMeta.geminiConfigured
-                    ? 'Add GEMINI_API_KEY in server/.env'
-                    : 'Connected to Google Gemini'
+                    ? 'AI service API key not configured'
+                    : 'AI Chatbot is online'
               }
             >
               <span className={`cg-dot-status ${isHealthy ? 'is-online' : 'is-warn'}`} />
@@ -259,6 +277,16 @@ export default function App() {
                     : 'Online'}
               </span>
             </span>
+
+            {!user && (
+              <button
+                type="button"
+                className="cg-topbar-signin-btn"
+                onClick={() => setAuthModalOpen(true)}
+              >
+                Sign in
+              </button>
+            )}
 
             {hasMessages && (
               <button
@@ -281,10 +309,15 @@ export default function App() {
         {/* Scrollable chat / welcome canvas */}
         <main
           ref={scrollAreaRef}
-          className={`cg-canvas ${!hasMessages ? 'is-empty' : ''}`}
+          className={`cg-canvas ${!hasMessages && !messagesLoading ? 'is-empty' : ''}`}
           onScroll={handleScroll}
         >
-          {!hasMessages ? (
+          {messagesLoading ? (
+            <div className="cg-thread-loading" role="status" aria-live="polite">
+              <span className="cg-spinner" aria-hidden="true" />
+              <span>Loading conversation…</span>
+            </div>
+          ) : !hasMessages ? (
             <section className="cg-welcome" aria-label="Welcome screen">
               <div className="cg-welcome__orb" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="currentColor">
@@ -418,6 +451,13 @@ export default function App() {
         onUpdateSettings={updateSettings}
         onClearAllHistory={clearAllHistory}
         onClose={() => setSettingsOpen(false)}
+      />
+
+      <AuthModal
+        isOpen={authModalOpen}
+        onLogin={login}
+        onRegister={register}
+        onClose={() => setAuthModalOpen(false)}
       />
     </div>
   );
