@@ -1,8 +1,8 @@
 {
   "owner": {
-    "name": "[Your Full Name]",
+    "name": "Dikesh Choure",
     "headline": "Full-Stack Developer",
-    "location": "[City, Country]",
+    "location": "Bhopal, Madhya Pradesh, India",
     "bio": "Passionate software developer building scalable full-stack web applications with Java, JavaScript, React, Node.js, Express, and MongoDB.",
     "availability": "Open to software engineering internships, full-time entry-level roles, and collaborative projects."
   },
@@ -48,9 +48,14 @@
     }
   ],
   "github": {
-    "username": "[your-github-username]",
-    "profileUrl": "",
-    "featuredRepos": []
+    "username": "Dikesh2006",
+    "profileUrl": "https://github.com/Dikesh2006",
+    "featuredRepos": [
+      {
+        "name": "AI-chatboot",
+        "url": "https://github.com/Dikesh2006/AI-chatboot"
+      }
+    ]
   },
   "careerInterests": {
     "roles": [
@@ -67,9 +72,9 @@
     ]
   },
   "contact": {
-    "email": "[you@example.com]",
-    "linkedin": "",
-    "github": "",
+    "email": "Dikeshchoure@gmail.com",
+    "linkedin": "https://www.linkedin.com/in/dikesh-choure-242b21301/",
+    "github": "https://github.com/Dikesh2006",
     "portfolioUrl": "",
     "phone": ""
   },

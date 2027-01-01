@@ -359,13 +359,11 @@ Customize colors or typography by overriding any `--pcb-*` variable:
 
 ## 👤 Developer Profile
 
-Replace the placeholders below with your real details:
-
-- **Name:** `[Your Full Name]`
+- **Name:** **Dikesh Choure**
 - **Role:** Full-Stack Developer (Java · JavaScript · React · Node.js · Express · MongoDB)
-- **GitHub:** `https://github.com/[your-github-username]`
-- **LinkedIn:** `https://linkedin.com/in/[your-linkedin-handle]`
-- **Email:** `[you@example.com]`
+- **GitHub:** [github.com/Dikesh2006](https://github.com/Dikesh2006)
+- **LinkedIn:** [linkedin.com/in/dikesh-choure-242b21301](https://www.linkedin.com/in/dikesh-choure-242b21301/)
+- **Email:** [Dikeshchoure@gmail.com](mailto:Dikeshchoure@gmail.com)
 
 <div align="center">
   <br />
