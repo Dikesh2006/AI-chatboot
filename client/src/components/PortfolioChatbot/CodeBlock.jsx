@@ -8,6 +8,8 @@ const JS_KEYWORDS = new Set([
   'try', 'typeof', 'undefined', 'var', 'void', 'while', 'yield',
 ]);
 
+
+
 const JAVA_KEYWORDS = new Set([
   'abstract', 'boolean', 'break', 'byte', 'case', 'catch', 'char', 'class',
   'continue', 'default', 'do', 'double', 'else', 'enum', 'extends', 'false',
